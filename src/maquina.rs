@@ -73,8 +73,6 @@ enum ModoMolho {
 /// (24 MHz ÷ 24000 ÷ 301).
 const PISCA_MS: u64 = 301;
 
-/// Pisca lento na espera de reutilização de água do CWH12AB V1/V2.
-const PISCA_REUTILIZACAO_AGUA_MS: u64 = 700;
 
 /// Espera com as saídas desligadas depois de girar o seletor ou de
 /// fechar a tampa.
@@ -1252,12 +1250,10 @@ impl<'a> Maquina<'a> {
             }
         }
 
-        let intervalo = if m == 1 && reutilizar_agua {
-            PISCA_REUTILIZACAO_AGUA_MS
-        } else {
-            PISCA_MS
-        };
-        if self.pisca_estourou_com_intervalo(intervalo) {
+        // O mesmo pisca da tampa aberta, de propósito: para quem está
+        // na frente da máquina, a espera da lavagem econômica e a
+        // tampa aberta pedem a mesma coisa — abrir a tampa.
+        if self.pisca_estourou() {
             self.s.pisca_led();
         }
         true
@@ -1314,15 +1310,15 @@ impl<'a> Maquina<'a> {
     }
 
     /// `true` uma vez a cada `PISCA_MS`, enquanto o pisca estiver ligado.
+    ///
+    /// Vale para os dois avisos que usam o LED de ON/OFF — tampa
+    /// aberta e espera da lavagem econômica —, com o mesmo intervalo
+    /// nos dois.
     fn pisca_estourou(&mut self) -> bool {
-        self.pisca_estourou_com_intervalo(PISCA_MS)
-    }
-
-    fn pisca_estourou_com_intervalo(&mut self, intervalo_ms: u64) -> bool {
         if !self.pisca_ligado {
             return false;
         }
-        if self.ultimo_pisca.elapsed() < Millis(intervalo_ms) {
+        if self.ultimo_pisca.elapsed() < Millis(PISCA_MS) {
             return false;
         }
         self.ultimo_pisca = TickTime::now();
