@@ -1340,10 +1340,19 @@ ferramenta.
 
 ```text
    text    data     bss     dec     hex
-  17856       8      80   17944    4618
+  19700       8      80   19788    4d4c
 ```
 
-Cerca de **28% dos 63 KB** de flash disponíveis.
+Cerca de **30,5%** da área gravável (63 KB — a última página fica com o
+estado salvo). Sobram **43,8 KB**.
+
+O `ferramentas/gera_hex.py` imprime esse número a cada build, junto com
+a folga até a página do estado, então não há por que estimá-lo. Vale
+medir em vez de supor: tirar código nem sempre diminui a imagem. A
+unificação do pisca em 301 ms **removeu** uma constante e uma função e
+ainda assim cresceu 40 bytes — com `opt-level = "z"` e LTO, uma função
+autocontida acaba embutida nos dois pontos que a chamam, em vez de os
+dois compartilharem a versão parametrizada.
 
 ### Build de bancada para os botões
 
