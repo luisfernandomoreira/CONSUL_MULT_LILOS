@@ -1617,7 +1617,20 @@ impl<'a> Maquina<'a> {
             self.s.led_mais_secas(self.bt_mais_secas);
             self.s.led_enxague_duplo(self.bt_enxague_duplo);
 
-            if !self.led_pause && self.tampa_fechada {
+            // `!self.pisca_ligado` e o que impede uma briga pelo LED.
+            //
+            // Enquanto o pisca esta ligado, QUEM MANDA no LED de
+            // ON/OFF e ele. Sem esta condicao, este refresh acende o
+            // LED a cada passada da maquina (21 ms) enquanto o pisca o
+            // inverte a cada 301 ou 700 ms — o LED fica aceso 93% a
+            // 97% do tempo e da um pisco de 21 ms, em vez de piscar.
+            //
+            // Na tampa aberta o problema nao aparecia porque
+            // `tratar_tampa_aberta` zera `tampa_fechada`, e a condicao
+            // acima nao dispara. Mas na espera de reutilizacao de agua
+            // a tampa esta FECHADA — e justamente o que se espera que
+            // mude —, entao `tampa_fechada` continua true.
+            if !self.led_pause && self.tampa_fechada && !self.pisca_ligado {
                 self.s.led_pause(true);
             }
         }

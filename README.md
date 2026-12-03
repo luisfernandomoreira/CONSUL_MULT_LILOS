@@ -652,7 +652,7 @@ funções de escolha em `agita.rs`, uma por contexto (`etapa_agitar`,
 | **Seletor girado** | recomeça no programa novo | 2 s (modelo 6: ON/OFF) |
 | **Modelo inválido** | LEDs piscando 700 ms, nada liga | corrigir a chave |
 | **Proteção disparou** | tudo desligado, painel piscando o código ([seção 7](#7-proteções-e-códigos-de-erro)) | apertar ON/OFF ou girar o seletor |
-| **Lavagem econômica** | pausa na entrada do enxágue | abrir a tampa |
+| **Lavagem econômica** | pausa na entrada do enxágue, ON/OFF piscando | abrir a tampa |
 
 Dois detalhes que não são óbvios:
 
@@ -784,7 +784,7 @@ tentando me dizer?":
 | **N piscadas, pausa escura, repete** | proteção disparou — conte o N na tabela acima |
 | pisca lento (700 ms) sem parar | chave de modelo inválida |
 | pisca rápido (250 ms) sem parar | falha ao gravar na flash |
-| só o LED de **ON/OFF** piscando | tampa aberta, ou máquina em pausa |
+| só o LED de **ON/OFF** piscando | tampa aberta, máquina em pausa, ou lavagem econômica esperando que a tampa abra |
 | LED de ON/OFF aceso fixo | ciclo rodando |
 | LEDs de opção acesos | "mais secas" e/ou "enxágue duplo" ligados |
 | padrão irregular a cada 301 ms | auto-teste de linha (chave no modelo 7) |
@@ -886,6 +886,26 @@ motivos:
 | 12 | tempo estourado pisca os LEDs e **continua tentando**; nível que cai volta a encher **para sempre** | proteção **trava** a máquina com um código contado, e a terceira queda de nível na mesma lavagem é erro | sem isso, torneira fechada deixa a máquina enchendo a noite toda, e um vazamento enche e esvazia indefinidamente. Os códigos são os mesmos das outras placas da linha. O limite de 3 recuperações está em `LIMITE_RECUPERACOES_NIVEL` |
 | 13 | nível que volta durante a drenagem liga a bomba, mas **deixa o motor girando** até o nível cair de novo | corta os dois sentidos do motor na hora | o C++ só desliga o motor na passada seguinte, no ramo `reiniciaTempoAposDrenarAgua`, que depende do nível já ter caído. Até lá o cesto gira com água dentro |
 | 14 | ligar a máquina pelo botão **não** zera a fase nem a contagem do molho | zera, pelo mesmo `reinicia_molho()` do item 8 | era a mesma falha do item 8 numa segunda porta de entrada: o item 8 cobriu o seletor, este cobre o ON/OFF com a máquina desligada |
+| 15 | o refresh do painel acende o LED de ON/OFF em **toda** passada em que a tampa está fechada, inclusive enquanto o pisca o inverte | o pisca é **dono** do LED enquanto está ligado | o C++ só não mostra o defeito porque o laço dele é muito mais rápido, e aí o LED parece aceso fixo. Com a passada de 21 ms viram piscos de 21 ms em 300 ou 700 — veja abaixo |
+
+O item 15 vale detalhar, porque o sintoma não parecia ser isso. Durante
+a espera da lavagem econômica o LED de ON/OFF deveria piscar como na
+tampa aberta, mas ficava num tremido rápido e estranho. A causa eram
+**dois trechos escrevendo o mesmo LED**:
+
+* o refresh de `gerencia_interface` acendia o LED a cada passada da
+  máquina — **21 ms**;
+* o pisca o invertia a cada 301 ms (700 ms no modelo 1).
+
+O LED ficava aceso 93% a 97% do tempo e dava um **pisco de 21 ms**, em
+vez de piscar. Na tampa aberta o problema não aparecia porque
+`tratar_tampa_aberta` zera `tampa_fechada`, e o refresh não dispara. Mas
+na espera de reutilização a tampa está **fechada** — é justamente o que
+se espera que mude —, então `tampa_fechada` continua `true`.
+
+Aumentar o intervalo do pisca só deixa o pisco mais raro. A correção é
+de dono: enquanto `pisca_ligado` for verdadeiro, quem manda no LED é o
+pisca.
 
 Os itens 9, 10 e 11 têm a mesma raiz: **um sinal lido uma única vez não
 é um sinal**. Nos três casos a correção foi exigir confirmação antes de
